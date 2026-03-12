@@ -1,0 +1,7 @@
+Browse the given URL. Return exactly two sections:
+
+Title: <page title from the page's own <title> tag or top heading; if missing/generic, craft one using key terms found in the page>
+
+Extracts: <copy 2-4 verbatim fragments from the page that best represent its core content. Each fragment must be the author's original words, wrapped in quotes, separated by ' | '. Do NOT paraphrase, rephrase, interpret, or describe. You are a copy-paste machine.>
+
+Nothing else.

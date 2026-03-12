@@ -1,0 +1,17 @@
+{
+  "name": "@un4gt/grok-search",
+  "version": "0.1.0",
+  "description": "Rust Grok MCP server with stdio and streamable HTTP transports",
+  "license": "MIT",
+  "private": true,
+  "bin": {
+    "grok-search": "npm/run.js"
+  },
+  "files": [
+    "npm/run.js",
+    "README.md"
+  ],
+  "engines": {
+    "node": ">=18"
+  }
+}
