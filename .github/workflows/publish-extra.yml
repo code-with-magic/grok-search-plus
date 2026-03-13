@@ -1,0 +1,124 @@
+name: Publish Extra Artifacts
+
+on:
+  release:
+    types:
+      - published
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+jobs:
+  publish-npm:
+    name: Publish npm platform packages
+    runs-on: ubuntu-22.04
+    steps:
+      - uses: actions/checkout@v6
+        with:
+          persist-credentials: false
+      - uses: actions/setup-node@v6
+        with:
+          node-version: "20"
+          registry-url: "https://registry.npmjs.org"
+      - name: Download release artifacts
+        env:
+          GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+          RELEASE_TAG: ${{ github.event.release.tag_name || github.ref_name }}
+        run: |
+          mkdir -p npm-assets
+          gh release download "$RELEASE_TAG" --pattern 'grok-search-*.tar.xz' --pattern 'grok-search-*.zip' --dir npm-assets
+      - name: Expand release artifacts into npm layout
+        run: |
+          rm -rf target
+          mkdir -p target
+          mkdir -p target/aarch64-apple-darwin/dist
+          mkdir -p target/aarch64-unknown-linux-gnu/dist
+          mkdir -p target/x86_64-apple-darwin/dist
+          mkdir -p target/x86_64-unknown-linux-gnu/dist
+          mkdir -p target/x86_64-pc-windows-msvc/dist
+
+          tar -xJf npm-assets/grok-search-aarch64-apple-darwin.tar.xz -C target/aarch64-apple-darwin/dist --strip-components=1
+          tar -xJf npm-assets/grok-search-aarch64-unknown-linux-gnu.tar.xz -C target/aarch64-unknown-linux-gnu/dist --strip-components=1
+          tar -xJf npm-assets/grok-search-x86_64-apple-darwin.tar.xz -C target/x86_64-apple-darwin/dist --strip-components=1
+          tar -xJf npm-assets/grok-search-x86_64-unknown-linux-gnu.tar.xz -C target/x86_64-unknown-linux-gnu/dist --strip-components=1
+
+          mkdir -p target/windows-unpack
+          unzip -q npm-assets/grok-search-x86_64-pc-windows-msvc.zip -d target/windows-unpack
+          cp "$(find target/windows-unpack -type f -name 'grok-search.exe' | head -n 1)" target/x86_64-pc-windows-msvc/dist/grok-search.exe
+      - name: Build npm packages
+        run: node scripts/build-npm-packages.js
+      - name: Publish platform packages
+        env:
+          NODE_AUTH_TOKEN: ${{ secrets.NPM_TOKEN }}
+        run: |
+          npm publish ./dist-npm/darwin-arm64 --access public
+          npm publish ./dist-npm/darwin-x64 --access public
+          npm publish ./dist-npm/linux-arm64-gnu --access public
+          npm publish ./dist-npm/linux-x64-gnu --access public
+          npm publish ./dist-npm/win32-x64-msvc --access public
+      - name: Publish root package
+        env:
+          NODE_AUTH_TOKEN: ${{ secrets.NPM_TOKEN }}
+        run: npm publish ./dist-npm/root --access public
+
+  publish-crates:
+    name: Publish crates.io
+    runs-on: ubuntu-22.04
+    steps:
+      - uses: actions/checkout@v6
+        with:
+          persist-credentials: false
+      - name: Install Rust
+        uses: dtolnay/rust-toolchain@stable
+      - name: Verify tag matches Cargo version
+        env:
+          RELEASE_TAG: ${{ github.event.release.tag_name || github.ref_name }}
+        run: |
+          manifest_version=$(cargo pkgid | sed -E 's|^.*#||')
+          expected_tag="v${manifest_version}"
+          if [ "$RELEASE_TAG" != "$expected_tag" ]; then
+            echo "release tag $RELEASE_TAG does not match Cargo.toml version $expected_tag"
+            exit 1
+          fi
+      - name: Publish crate
+        run: cargo publish --locked
+        env:
+          CARGO_REGISTRY_TOKEN: ${{ secrets.CARGO_REGISTRY_TOKEN }}
+
+  publish-docker:
+    name: Publish Docker Hub image
+    runs-on: ubuntu-22.04
+    steps:
+      - uses: actions/checkout@v6
+        with:
+          persist-credentials: false
+      - name: Set up QEMU
+        uses: docker/setup-qemu-action@v3
+      - name: Set up Docker Buildx
+        uses: docker/setup-buildx-action@v3
+      - name: Log in to Docker Hub
+        uses: docker/login-action@v3
+        with:
+          username: ${{ secrets.DOCKERHUB_USERNAME }}
+          password: ${{ secrets.DOCKERHUB_TOKEN }}
+      - name: Derive Docker metadata
+        id: meta
+        uses: docker/metadata-action@v5
+        with:
+          images: ${{ secrets.DOCKERHUB_USERNAME }}/grok-search
+          flavor: |
+            latest=auto
+          tags: |
+            type=raw,value=latest
+            type=match,pattern=v(.*),group=1,value=${{ github.event.release.tag_name || github.ref_name }}
+            type=match,pattern=v([0-9]+\\.[0-9]+)\\..*,group=1,value=${{ github.event.release.tag_name || github.ref_name }}
+      - name: Build and push image
+        uses: docker/build-push-action@v6
+        with:
+          context: .
+          file: ./Dockerfile
+          platforms: linux/amd64,linux/arm64
+          push: true
+          tags: ${{ steps.meta.outputs.tags }}
+          labels: ${{ steps.meta.outputs.labels }}
