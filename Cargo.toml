@@ -1,6 +1,6 @@
 [package]
 name = "grok-search"
-version = "0.1.0"
+version = "0.1.1"
 edition = "2024"
 description = "Rust Grok MCP server with stdio, streamable HTTP, and legacy SSE compatibility transports"
 license = "MIT"

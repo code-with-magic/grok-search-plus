@@ -1,6 +1,6 @@
 {
   "name": "@un4gt/grok-search",
-  "version": "0.1.0",
+  "version": "0.1.1",
   "description": "Rust Grok MCP server with stdio, streamable HTTP, and legacy SSE compatibility transports",
   "license": "MIT",
   "homepage": "https://github.com/code-with-magic/grok-search-plus",
@@ -19,10 +19,10 @@
     "node": ">=18"
   },
   "optionalDependencies": {
-    "@un4gt/grok-search-darwin-arm64": "0.1.0",
-    "@un4gt/grok-search-darwin-x64": "0.1.0",
-    "@un4gt/grok-search-linux-arm64-gnu": "0.1.0",
-    "@un4gt/grok-search-linux-x64-gnu": "0.1.0",
-    "@un4gt/grok-search-win32-x64-msvc": "0.1.0"
+    "@un4gt/grok-search-darwin-arm64": "0.1.1",
+    "@un4gt/grok-search-darwin-x64": "0.1.1",
+    "@un4gt/grok-search-linux-arm64-gnu": "0.1.1",
+    "@un4gt/grok-search-linux-x64-gnu": "0.1.1",
+    "@un4gt/grok-search-win32-x64-msvc": "0.1.1"
   }
 }
